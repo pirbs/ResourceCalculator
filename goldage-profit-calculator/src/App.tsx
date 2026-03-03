@@ -84,6 +84,14 @@ const INITIAL_LANDS: LandYield[] = [
   { id: 'clay', name: 'Глиняна земля', yield: 190, toolCost: 0.5 },
 ];
 
+const LAND_TOOL_MAPPING: Record<keyof ResourcePrices, string> = {
+  ore: 'bucket',
+  wood: 'axe',
+  coal: 'forged_shovel',
+  stone: 'sledgehammer',
+  clay: 'shovel',
+};
+
 // --- Components ---
 
 const ResourceInput = ({ label, value, onChange, icon: Icon, color }: { label: string, value: number, onChange: (val: number) => void, icon: any, color: string }) => (
@@ -138,21 +146,26 @@ export default function App() {
 
   const landStats = useMemo(() => {
     return lands.map(land => {
+      const toolId = LAND_TOOL_MAPPING[land.id];
+      const tool = tools.find(t => t.id === toolId);
+      const toolCost = tool ? tool.marketPrice : land.toolCost;
+      
       const revenue = land.yield * resources[land.id];
-      const profit = revenue - land.toolCost;
-      const margin = (profit / land.toolCost) * 100;
+      const profit = revenue - toolCost;
+      const margin = (profit / toolCost) * 100;
 
       return {
         id: land.id,
         name: land.name,
         type: 'farm',
-        cost: land.toolCost,
+        cost: toolCost,
         profit: Number(profit.toFixed(4)),
         margin,
-        yield: land.yield
+        yield: land.yield,
+        toolName: tool ? tool.name : 'Unknown'
       };
     });
-  }, [resources, lands]);
+  }, [resources, lands, tools]);
 
   const combinedStats = useMemo(() => {
     return [...toolStats, ...landStats].sort((a, b) => b.profit - a.profit);
@@ -238,36 +251,36 @@ export default function App() {
             </div>
             
             <div className="space-y-4">
-              {lands.map(land => (
-                <div key={land.id} className="p-3 bg-zinc-900/50 rounded-xl border border-zinc-800/50 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-300">{land.name}</span>
-                    <span className="text-[10px] font-mono text-zinc-500">Yield & Tool Cost</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[9px] uppercase text-zinc-500 font-bold">Видобуток</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={land.yield}
-                        onChange={(e) => updateLand(land.id, 'yield', Number(e.target.value))}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5 text-xs font-mono focus:outline-none focus:border-emerald-500/30"
-                      />
+              {lands.map(land => {
+                const toolId = LAND_TOOL_MAPPING[land.id];
+                const tool = tools.find(t => t.id === toolId);
+                return (
+                  <div key={land.id} className="p-3 bg-zinc-900/50 rounded-xl border border-zinc-800/50 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-zinc-300">{land.name}</span>
+                      <span className="text-[10px] font-mono text-zinc-500">Linked: {tool?.name}</span>
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-[9px] uppercase text-zinc-500 font-bold">Ціна інстр.</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={land.toolCost}
-                        onChange={(e) => updateLand(land.id, 'toolCost', Number(e.target.value))}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5 text-xs font-mono focus:outline-none focus:border-emerald-500/30"
-                      />
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <label className="text-[9px] uppercase text-zinc-500 font-bold">Видобуток</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={land.yield}
+                          onChange={(e) => updateLand(land.id, 'yield', Number(e.target.value))}
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded p-1.5 text-xs font-mono focus:outline-none focus:border-emerald-500/30"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[9px] uppercase text-zinc-500 font-bold">Ціна {tool?.name}</label>
+                        <div className="w-full bg-zinc-800/50 border border-zinc-800 rounded p-1.5 text-xs font-mono text-zinc-400 cursor-not-allowed">
+                          {tool?.marketPrice}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>
@@ -441,7 +454,10 @@ export default function App() {
                             <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
                               <MapIcon size={16} />
                             </div>
-                            <span className="text-sm font-semibold text-white">{land.name}</span>
+                            <div>
+                              <span className="text-sm font-semibold text-white block">{land.name}</span>
+                              <span className="text-[10px] text-zinc-500 font-mono">Tool: {land.toolName}</span>
+                            </div>
                           </div>
                         </td>
                         <td className="px-5 py-4 text-center">
